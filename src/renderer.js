@@ -1812,7 +1812,8 @@ function handleNanodropsFaucets(faucets) {
 // platform's live status changes, so a chip never lingers in the wrong bar.
 //
 // Shared faucet: both platforms hold the same balance, so the offline
-// platform's duplicate chip is dropped whenever the other one is live. Only
+// platform's duplicate chip is dropped whenever the other one is live, and
+// when both are live the balance shows once (Twitch chip, gold). Only
 // when neither stream is live does the (muted) balance show - once, under the
 // Twitch icon, and only if "Show faucet balance while stream is offline" is on.
 function refreshFaucetBarPlacement() {
@@ -1824,7 +1825,10 @@ function refreshFaucetBarPlacement() {
     // whichever icon is appropriate rather than tracked per platform.
     const balance = shared ? lastFaucetBalanceByPlatform.twitch : lastFaucetBalanceByPlatform[platform];
     const live = lastPlatformViewers[platform].live;
-    const statsBalance = live ? balance : null;
+    let statsBalance = live ? balance : null;
+    // Shared faucet, both streams live: show the one balance once (under the
+    // Twitch icon, in gold) rather than a duplicate chip for Kick as well.
+    if (shared && bothLive && platform === 'kick') statsBalance = null;
     let dragBalance = !live && settings.showOfflineFaucets ? balance : null;
     if (shared && !live && (anyLive || platform === 'kick')) dragBalance = null;
     document.getElementById(`stat-nd-faucet-${platform}`)
