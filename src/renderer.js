@@ -1784,11 +1784,13 @@ function handleNanodropsFaucets(faucets) {
   const shared = !!settings.nanodropsSharedFaucet;
   (Array.isArray(faucets) ? faucets : []).forEach((f) => {
     if (!f) return;
-    // Shared faucet: the one faucet feeds both platforms.
+    // Shared faucet: the one faucet feeds both platforms' viewer chips, but
+    // its BALANCE is tracked in a single slot only (twitch) - see below.
     const platforms = shared ? ['kick', 'twitch'] : [faucetPlatformFor(f.id)].filter(Boolean);
     platforms.forEach((platform) => {
       if (f.watchers != null) watchers[platform] = Number(f.watchers);
       if (f.balanceXno == null) return;
+      if (shared && platform !== 'twitch') return;
       // Always take this poll's balance as current - a faucet's balance falls
       // as it pays out drops, so a "only update if higher" ratchet here used to
       // freeze the display at its post-launch peak and never show a payout.
@@ -1796,6 +1798,9 @@ function handleNanodropsFaucets(faucets) {
     });
   });
   ndWatchersByPlatform = watchers;
+  // Shared faucet: the Kick slot is never used, so clear anything left over
+  // from before the setting was switched on.
+  if (shared) lastFaucetBalanceByPlatform.kick = null;
   refreshFaucetBarPlacement();
   renderViewerChips();
 }
@@ -1815,7 +1820,9 @@ function refreshFaucetBarPlacement() {
   const anyLive = lastPlatformViewers.kick.live || lastPlatformViewers.twitch.live;
   const bothLive = lastPlatformViewers.kick.live && lastPlatformViewers.twitch.live;
   ['kick', 'twitch'].forEach((platform) => {
-    const balance = lastFaucetBalanceByPlatform[platform];
+    // Shared faucet: one tracked balance (the Twitch slot), shown under
+    // whichever icon is appropriate rather than tracked per platform.
+    const balance = shared ? lastFaucetBalanceByPlatform.twitch : lastFaucetBalanceByPlatform[platform];
     const live = lastPlatformViewers[platform].live;
     const statsBalance = live ? balance : null;
     let dragBalance = !live && settings.showOfflineFaucets ? balance : null;
@@ -3028,7 +3035,7 @@ document.getElementById('btn-save').addEventListener('click', async () => {
   // matching reset for its own balance tracking.)
   const activeFaucets = patch.showNanodrops
     ? (patch.nanodropsSharedFaucet
-        ? [patch.nanodropsFaucetId || patch.nanodropsFaucetId2].filter(Boolean)
+        ? [patch.nanodropsFaucetId].filter(Boolean)
         : [patch.nanodropsFaucetId, patch.nanodropsFaucetId2].filter(Boolean))
     : [];
   baselinedFaucets = new Set(Array.from(baselinedFaucets).filter((id) => activeFaucets.includes(id)));

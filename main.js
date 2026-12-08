@@ -382,35 +382,14 @@ function recordNanodropsResult(key, result, transform) {
 // Faucet IDs that should currently be polled (none while the feature is off).
 function activeNanodropsFaucetIds() {
   if (!store.get('showNanodrops')) return [];
-  const ids = [store.get('nanodropsFaucetId'), store.get('nanodropsFaucetId2')].filter(Boolean);
   // Shared faucet: Kick and Twitch use one combined faucet (the Twitch Faucet
-  // ID), so only that one is polled - the Kick box is ignored. (Falls back to
-  // the Kick box if the Twitch one is empty.)
-  if (store.get('nanodropsSharedFaucet')) return ids.slice(0, 1);
-  return ids;
-}
-
-// Called when the nanodrops settings change. Forgets everything tracked for a
-// faucet that's no longer active (changed, removed, or the whole feature
-// switched off) so that if it comes back it starts from a clean baseline. Left
-// in place, the stale balance from before made the first poll after re-enabling
-// look like a big unnamed deposit – a false JUICED alert. Also abandons any
-// poll still in flight, since it was fetched under the old settings.
-function pruneNanodropsState() {
-  const active = new Set(activeNanodropsFaucetIds());
-  const enabled = !!store.get('showNanodrops');
-  Object.keys(prevFaucetState).forEach((id) => {
-    if (!active.has(id)) delete prevFaucetState[id];
-  });
-  Array.from(nanodropsSources.keys()).forEach((key) => {
-    const keep = key === 'stats' ? enabled : active.has(key.slice('faucet:'.length));
-    if (!keep) nanodropsSources.delete(key);
-  });
-  if (!enabled) {
-    delete lastSent['nanodrops-data'];
-    delete lastSent['nanodrops-status'];
+  // ID), so ONLY that one is ever polled/tracked - the Kick box is ignored
+  // entirely (no fallback to it), so the same balance is never tracked twice.
+  if (store.get('nanodropsSharedFaucet')) {
+    const twitchId = store.get('nanodropsFaucetId');
+    return twitchId ? [twitchId] : [];
   }
-  nanodropsActivePoll = null;
+  return [store.get('nanodropsFaucetId'), store.get('nanodropsFaucetId2')].filter(Boolean);
 }
 
 // Trims one faucet's response down to just what the renderer needs, and
