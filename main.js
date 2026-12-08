@@ -45,6 +45,7 @@ const store = new Store({
     nanodropsFaucetId: 'a4552cef',
     nanodropsFaucetId2: '',
     showOfflineFaucets: false,
+    nanodropsSharedFaucet: false,
     showRateUsd: true,
     showRateXno: false,
     keepOnTop: true,
@@ -381,7 +382,12 @@ function recordNanodropsResult(key, result, transform) {
 // Faucet IDs that should currently be polled (none while the feature is off).
 function activeNanodropsFaucetIds() {
   if (!store.get('showNanodrops')) return [];
-  return [store.get('nanodropsFaucetId'), store.get('nanodropsFaucetId2')].filter(Boolean);
+  const ids = [store.get('nanodropsFaucetId'), store.get('nanodropsFaucetId2')].filter(Boolean);
+  // Shared faucet: Kick and Twitch use one combined faucet (the Twitch Faucet
+  // ID), so only that one is polled - the Kick box is ignored. (Falls back to
+  // the Kick box if the Twitch one is empty.)
+  if (store.get('nanodropsSharedFaucet')) return ids.slice(0, 1);
+  return ids;
 }
 
 // Called when the nanodrops settings change. Forgets everything tracked for a
@@ -1451,7 +1457,7 @@ ipcMain.handle('set-settings', (event, patch) => {
       app.quit();
     }, 400);
   }
-  if ('nanodropsFaucetId' in patch || 'nanodropsFaucetId2' in patch || 'showNanodrops' in patch) {
+  if ('nanodropsFaucetId' in patch || 'nanodropsFaucetId2' in patch || 'nanodropsSharedFaucet' in patch || 'showNanodrops' in patch) {
     pruneNanodropsState();
     pollNanodrops({ force: true });
   }

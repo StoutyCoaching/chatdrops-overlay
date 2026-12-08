@@ -13,6 +13,7 @@
      (follows, subs, gifted subs, Kicks tips). PayPal and nano keep their own. */
   --accent-kick: #53FC18;
   --accent-twitch: #9146FF;
+  --accent-shared: #FFD700;
   --accent-raid: #f08a4b; /* only used when a raid's platform can't be told */
   --accent-kicks: var(--accent-kick);
   --accent-paypal: #4ea6e0;
@@ -304,6 +305,11 @@ body.locked #drag-strip.muted-desktop #drag-actions button:hover {
 .icon-twitch { color: var(--accent-twitch); }
 .stat-faucet-kick .accent { color: var(--accent-kick); }
 .stat-faucet-twitch .accent { color: var(--accent-twitch); }
+/* Shared faucet while both streams are live: both chips show the same
+   combined balance, so their Ӿ turns gold instead of a platform colour.
+   Also applies to the offline drag-bar chip when both streams are offline
+   (still dimmed by its own opacity rule below). */
+.stat-faucet.faucet-shared .accent { color: var(--accent-shared); }
 
 /* The drag-bar faucet chip (offline balance) reuses the same platform/
    nano-accent colouring as its live stats-bar counterpart above,
