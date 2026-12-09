@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('overlay', {
   setNanoSymbolShortcut: (accelerator) => ipcRenderer.invoke('set-nano-symbol-shortcut', accelerator),
   setEnDashShortcut: (accelerator) => ipcRenderer.invoke('set-en-dash-shortcut', accelerator),
   chooseBookmarkFolder: () => ipcRenderer.invoke('choose-bookmark-folder'),
+  notifyFaucetLiveState: (state) => ipcRenderer.send('faucet-live-state', state),
   notifyLiveState: (anyLive) => ipcRenderer.send('bookmark-live-state', anyLive),
   appendBookmark: (label) => ipcRenderer.invoke('append-bookmark', label),
   onBookmarkRequested: (cb) => ipcRenderer.on('bookmark-requested', cb),

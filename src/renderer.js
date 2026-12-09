@@ -1754,6 +1754,11 @@ function handleNanodropsData(data) {
 
   // Any faucet appearing in `freshFaucetIds` for the first time has just had
   // its baseline delivered in this very payload – see baselinedFaucets.
+  // Shared faucet swaps its ID with the live platform: forget baselines of
+  // faucets no longer being polled so they re-baseline if they come back.
+  if (Array.isArray(data.polledFaucetIds)) {
+    baselinedFaucets = new Set(Array.from(baselinedFaucets).filter((id) => data.polledFaucetIds.includes(id)));
+  }
   const newlyBaselined = new Set((data.freshFaucetIds || []).filter((id) => !baselinedFaucets.has(id)));
   handleNanodropsMessages(data.messages, newlyBaselined);
   handleNanodropsDrops(data.drops, newlyBaselined);
@@ -2911,7 +2916,18 @@ overlay.onBookmarkRequested(async () => {
 // "is any platform live" changes, so it knows when a session starts/ends.
 // Only sent on an actual change, not every 30s poll.
 let lastNotifiedBookmarkLiveState = null;
+// Same idea for the shared faucet: main picks the Kick or Twitch faucet ID
+// depending on which platform is live, so it needs to hear about changes.
+let lastNotifiedFaucetLive = '';
+function notifyFaucetLiveState() {
+  const key = `${liveState.kick.live ? 1 : 0}${liveState.twitch.live ? 1 : 0}`;
+  if (key === lastNotifiedFaucetLive) return;
+  lastNotifiedFaucetLive = key;
+  overlay.notifyFaucetLiveState({ kick: liveState.kick.live, twitch: liveState.twitch.live });
+}
+
 function notifyBookmarkLiveState() {
+  notifyFaucetLiveState();
   const anyLive = liveState.kick.live || liveState.twitch.live;
   if (anyLive === lastNotifiedBookmarkLiveState) return;
   lastNotifiedBookmarkLiveState = anyLive;
@@ -3038,9 +3054,7 @@ document.getElementById('btn-save').addEventListener('click', async () => {
   // absorbed again rather than announced as new. (The main process makes the
   // matching reset for its own balance tracking.)
   const activeFaucets = patch.showNanodrops
-    ? (patch.nanodropsSharedFaucet
-        ? [patch.nanodropsFaucetId].filter(Boolean)
-        : [patch.nanodropsFaucetId, patch.nanodropsFaucetId2].filter(Boolean))
+    ? [patch.nanodropsFaucetId, patch.nanodropsFaucetId2].filter(Boolean)
     : [];
   baselinedFaucets = new Set(Array.from(baselinedFaucets).filter((id) => activeFaucets.includes(id)));
   // Same for the drop ticker: a removed/changed faucet's drops shouldn't linger.

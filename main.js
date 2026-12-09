@@ -379,17 +379,49 @@ function recordNanodropsResult(key, result, transform) {
   return src;
 }
 
+// Which platforms are currently live, reported by the renderer (see
+// notifyFaucetLiveState). Only used to pick the faucet ID in shared mode.
+let faucetLivePlatforms = { kick: false, twitch: false };
+
 // Faucet IDs that should currently be polled (none while the feature is off).
 function activeNanodropsFaucetIds() {
   if (!store.get('showNanodrops')) return [];
-  // Shared faucet: Kick and Twitch use one combined faucet (the Twitch Faucet
-  // ID), so ONLY that one is ever polled/tracked - the Kick box is ignored
-  // entirely (no fallback to it), so the same balance is never tracked twice.
+  const twitchId = store.get('nanodropsFaucetId');
+  const kickId = store.get('nanodropsFaucetId2');
+  // Shared faucet: one combined faucet, tracked once, so only ONE ID is ever
+  // polled. While only Kick is live it's the Kick Faucet ID; otherwise (Twitch
+  // live, both live, or neither live) it's the Twitch Faucet ID. If the
+  // preferred box is empty the other one is used.
   if (store.get('nanodropsSharedFaucet')) {
-    const twitchId = store.get('nanodropsFaucetId');
-    return twitchId ? [twitchId] : [];
+    const kickOnly = faucetLivePlatforms.kick && !faucetLivePlatforms.twitch;
+    const pick = kickOnly ? (kickId || twitchId) : (twitchId || kickId);
+    return pick ? [pick] : [];
   }
-  return [store.get('nanodropsFaucetId'), store.get('nanodropsFaucetId2')].filter(Boolean);
+  return [twitchId, kickId].filter(Boolean);
+}
+
+// Called when the nanodrops settings change (or the shared faucet's ID
+// switches with the live platform). Forgets everything tracked for a faucet
+// that's no longer active so that if it comes back it starts from a clean
+// baseline. Left in place, the stale balance from before made the first poll
+// after re-enabling look like a big unnamed deposit – a false JUICED alert.
+// Also abandons any poll still in flight, since it was fetched under the old
+// settings.
+function pruneNanodropsState() {
+  const active = new Set(activeNanodropsFaucetIds());
+  const enabled = !!store.get('showNanodrops');
+  Object.keys(prevFaucetState).forEach((id) => {
+    if (!active.has(id)) delete prevFaucetState[id];
+  });
+  Array.from(nanodropsSources.keys()).forEach((key) => {
+    const keep = key === 'stats' ? enabled : active.has(key.slice('faucet:'.length));
+    if (!keep) nanodropsSources.delete(key);
+  });
+  if (!enabled) {
+    delete lastSent['nanodrops-data'];
+    delete lastSent['nanodrops-status'];
+  }
+  nanodropsActivePoll = null;
 }
 
 // Trims one faucet's response down to just what the renderer needs, and
@@ -601,6 +633,9 @@ async function pollNanodrops({ force = false } = {}) {
       // whose history happens to be empty. The renderer uses this to know
       // when it has seen a faucet's baseline (see handleNanodropsData).
       freshFaucetIds: fresh.map(({ id }) => id),
+      // Every faucet ID being polled right now (shared mode swaps it with the
+      // live platform), so the renderer can forget baselines of the others.
+      polledFaucetIds: faucetIds,
       // TTS/faucet messages (viewers leaving a note with their drop), any
       // synthetic anonymous-deposit entries, and the raw per-drop log,
       // merged from both faucets and sorted oldest-first.
@@ -1502,6 +1537,19 @@ ipcMain.handle('choose-bookmark-folder', async () => {
   if (result.canceled || !result.filePaths[0]) return null;
   store.set('bookmarksFolder', result.filePaths[0]);
   return result.filePaths[0];
+});
+
+// Shared faucet: which ID is polled depends on which platform is live, so the
+// renderer reports live changes here. Only acts if that changes the ID.
+ipcMain.on('faucet-live-state', (event, state) => {
+  const next = { kick: !!(state && state.kick), twitch: !!(state && state.twitch) };
+  if (next.kick === faucetLivePlatforms.kick && next.twitch === faucetLivePlatforms.twitch) return;
+  const before = activeNanodropsFaucetIds().join(',');
+  faucetLivePlatforms = next;
+  if (activeNanodropsFaucetIds().join(',') !== before) {
+    pruneNanodropsState();
+    pollNanodrops({ force: true });
+  }
 });
 
 ipcMain.on('bookmark-live-state', (event, anyLive) => noteBookmarkLiveState(!!anyLive));
