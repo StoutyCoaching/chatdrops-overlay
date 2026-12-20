@@ -1273,7 +1273,10 @@ function resizeTick() {
     resizeRect = { ...actual };
   }
   const r = resizeRect;
-  const display = screen.getDisplayMatching(actual).workArea;
+  // Use the full display bounds, not workArea: workArea excludes space reserved by
+  // other apps (e.g. a ScreenLock strip) and the taskbar, which would stop the
+  // overlay short of them. The overlay is always on top, so it can sit over them.
+  const display = screen.getDisplayMatching(actual).bounds;
   r.width = Math.max(RESIZE_MIN_W, Math.min(display.width, r.width + dw * RESIZE_SIZE_SPEED * dt));
   r.height = Math.max(RESIZE_MIN_H, Math.min(display.height, r.height + dh * RESIZE_SIZE_SPEED * dt));
   r.x += dx * RESIZE_MOVE_SPEED * dt;
