@@ -258,24 +258,19 @@ body.locked #drag-strip.muted-desktop #drag-actions button:hover {
 #stat-nd-pool-viewers { color: var(--accent-nano); font-weight: 400; }
 
 /* Viewer chips: pull the head icon in against the count (to sit as close as
-   the $ does to the rate value) and fully close the gap between the count
-   and its "/N" nanodrops-watcher suffix in nano-blue (see #stat-viewers-kick-nd
-   etc), instead of the wider default .stat gap. The icon-to-count gap is
-   trimmed to 1px via the container's gap; the count-to-suffix gap is then
-   pulled shut with a negative margin on the suffix itself, since flex `gap`
-   can't apply two different values to the same row of children.
-   The head icon also gets a small vertical nudge here: .stat is a flex
-   container (align-items: center), so the .icon rule's vertical-align below
-   has no effect on it - the icon needs its own relative offset to sit level
-   with the digits instead of reading a couple pixels high. */
+   the $ does to the rate value). The head icon also gets a small vertical
+   nudge: .stat is a flex container (align-items: center), so the .icon rule's
+   vertical-align below has no effect on it. */
 #stat-viewers-kick,
 #stat-viewers-twitch {
   gap: 1px;
 }
-#stat-viewers-kick-nd,
-#stat-viewers-twitch-nd {
-  margin-left: -1px;
+/* Faucet chips: no gap between the balance and its "/N" viewer suffix. */
+#stat-nd-faucet-kick,
+#stat-nd-faucet-twitch {
+  gap: 0;
 }
+.faucet-viewers { color: var(--accent-nano); font-weight: 400; }
 #stat-viewers-kick .icon,
 #stat-viewers-twitch .icon {
   position: relative;
@@ -292,8 +287,8 @@ body.locked #drag-strip.muted-desktop #drag-actions button:hover {
 
 /* Viewer-count and per-faucet chips are coloured by platform: Kick green,
    Twitch purple (one chip per platform, so both show when both are live).
-   Each viewer chip also carries its platform's nanodrops watcher count as a
-   "/N" suffix in nano-blue (see #stat-viewers-kick-nd etc). The $/hr rate and
+   Each faucet chip also carries its nanodrops viewer count as a "/N" suffix
+   in nano-blue (see .faucet-viewers). The $/hr rate and
    the pool (total network) chip keep their normal nano-blue/green colors.
    No per-chip icon is needed - the colouring alone is unambiguous.
    An offline platform's faucet balance (when "Show faucet balance while

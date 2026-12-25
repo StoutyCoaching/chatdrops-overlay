@@ -933,9 +933,7 @@ const lastPlatformViewers = {
 let ndWatchersByPlatform = { kick: null, twitch: null };
 
 // One viewer chip per live platform (both when both are live), each showing
-// that platform's own viewer count in white. When nanodrops has a watcher
-// count for that platform's faucet, it's appended as "/N" in nano-blue, so a
-// multistreamed viewer can see both platforms' nanodrops audiences at once.
+// that platform's own viewer count in white.
 // When neither platform is live, a single chip reads "offline" - Kick's,
 // unless only Twitch is set up.
 function renderViewerChips() {
@@ -959,16 +957,6 @@ function renderViewerChips() {
     const valEl = document.getElementById(`${chip.id}-value`);
     const valText = live ? (viewers != null ? fmtViewers(viewers) : '–') : 'offline';
     if (valEl.textContent !== valText) valEl.textContent = valText;
-    const ndEl = document.getElementById(`${chip.id}-nd`);
-    if (!ndEl) return;
-    const ndViewers = live && settings.showNanodrops ? ndWatchersByPlatform[platform] : null;
-    if (ndViewers != null) {
-      const ndText = `/${fmtViewers(ndViewers)}`;
-      if (ndEl.textContent !== ndText) ndEl.textContent = ndText;
-      ndEl.classList.remove('hidden');
-    } else {
-      ndEl.classList.add('hidden');
-    }
   };
   kickChip.classList.toggle('hidden', !showKick);
   twitchChip.classList.toggle('hidden', !showTwitch);
@@ -1783,13 +1771,13 @@ const lastFaucetBalanceByPlatform = { kick: null, twitch: null };
 // setDragFaucetStat), and moves down into the stats bar the moment that
 // platform goes live.
 // Also updates each platform's nanodrops watcher count, shown as the "/N"
-// suffix on that platform's viewer chip (see renderViewerChips).
+// suffix on that platform's faucet chip (see refreshFaucetBarPlacement).
 function handleNanodropsFaucets(faucets) {
   const watchers = { kick: null, twitch: null };
   const shared = !!settings.nanodropsSharedFaucet;
   (Array.isArray(faucets) ? faucets : []).forEach((f) => {
     if (!f) return;
-    // Shared faucet: the one faucet feeds both platforms' viewer chips, but
+    // Shared faucet: the one faucet's viewer count applies to both platforms, but
     // its BALANCE is tracked in a single slot only (twitch) - see below.
     const platforms = shared ? ['kick', 'twitch'] : [faucetPlatformFor(f.id)].filter(Boolean);
     platforms.forEach((platform) => {
@@ -1807,7 +1795,6 @@ function handleNanodropsFaucets(faucets) {
   // from before the setting was switched on.
   if (shared) lastFaucetBalanceByPlatform.kick = null;
   refreshFaucetBarPlacement();
-  renderViewerChips();
 }
 
 // Puts each platform's cached faucet balance (see lastFaucetBalanceByPlatform)
@@ -1839,6 +1826,13 @@ function refreshFaucetBarPlacement() {
     document.getElementById(`stat-nd-faucet-${platform}`)
       ?.classList.toggle('faucet-shared', shared && bothLive);
     setNanodropsStat(`stat-nd-faucet-${platform}`, statsBalance != null, fmtXno(statsBalance));
+    // This faucet's own nanodrops viewers (not the network-wide pool count).
+    const ndEl = document.getElementById(`stat-nd-faucet-${platform}-nd`);
+    const ndViewers = live ? ndWatchersByPlatform[platform] : null;
+    if (ndEl) {
+      ndEl.classList.toggle('hidden', ndViewers == null);
+      if (ndViewers != null) ndEl.textContent = `/${fmtViewers(ndViewers)}`;
+    }
     document.getElementById(`drag-nd-faucet-${platform}`)
       ?.classList.toggle('faucet-shared', shared && !anyLive);
     setDragFaucetStat(platform, dragBalance);
@@ -1885,7 +1879,6 @@ function hideNanodropsChips() {
   ['drag-nd-faucet-kick', 'drag-nd-faucet-twitch']
     .forEach((id) => document.getElementById(id)?.classList.add('hidden'));
   ndWatchersByPlatform = { kick: null, twitch: null };
-  renderViewerChips();
 }
 
 let nanodropsDown = false;
